@@ -1,0 +1,17 @@
+# Builds zkool_graphql from the pinned source (hhanh00/zkool2, feature "graphql").
+# Pin a digest/rev before production; this file documents the regtest dev build.
+FROM rust:1.84-slim@sha256:0000000000000000000000000000000000000000000000000000000000000000 AS build
+WORKDIR /src
+RUN apt-get update && apt-get install -y --no-install-recommends git pkg-config libssl-dev && rm -rf /var/lib/apt/lists/*
+# PIN: replace with a locked commit for reproducibility.
+RUN git clone --depth 1 https://github.com/hhanh00/zkool2.git .
+RUN cargo build --release --features graphql --bin zkool_graphql
+
+FROM debian:12-slim@sha256:0000000000000000000000000000000000000000000000000000000000000000
+RUN adduser --system --group app
+COPY --from=build /src/target/release/zkool_graphql /usr/local/bin/zkool_graphql
+USER app
+WORKDIR /data
+VOLUME /data
+EXPOSE 8000
+ENTRYPOINT ["zkool_graphql"]

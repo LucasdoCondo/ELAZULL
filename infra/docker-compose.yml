@@ -1,0 +1,73 @@
+name: elazull
+
+services:
+  postgres:
+    image: postgres:16.2-alpine@sha256:6d16ba58e9036868dee6e43da72e58d40f139582d8f073a0aee8105c70b7b2de
+    environment:
+      POSTGRES_USER: elazull
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-elazull_dev}
+      POSTGRES_DB: elazull
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U elazull"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    ports:
+      - "5432:5432"
+
+  zkool-graphql:
+    build:
+      context: ./zkool
+      dockerfile: Dockerfile.zkool
+    command: >
+      zkool_graphql --bind-address 0.0.0.0 --port 8000
+      --allow-unencrypted-database --allow-unauthenticated
+      --coin 2 --no-mempool=false
+    volumes:
+      - zkooldata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/graphql > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    # Not exposed outside the compose network (ZK-01: no JWT in dev, internal only).
+    expose:
+      - "8000"
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.api
+    environment:
+      DATABASE_URL: postgresql://elazull:${DATABASE_PASSWORD:-elazull_dev}@postgres:5432/elazull
+      API_PORT: 3000
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      ZKOOL_GRAPHQL_URL: http://zkool-graphql:8000/graphql
+      ZKOOL_WS_URL: ws://zkool-graphql:8000/subscriptions
+      ZKOOL_ALLOW_UNAUTHENTICATED: "true"
+      ZKOOL_MERCHANT_ACCOUNT_ID: 1
+    depends_on:
+      postgres:
+        condition: service_healthy
+      zkool-graphql:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    security_opt:
+      - no-new-privileges:true
+    read_only: false
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web
+    depends_on:
+      - api
+    ports:
+      - "5173:80"
+
+volumes:
+  pgdata:
+  zkooldata:

@@ -1,0 +1,7 @@
+# Types are generated from the live schema (never hand-written, R5).
+# Run against the regtest server started by docker compose.
+schema: ${ZKOOL_GRAPHQL_INTROSPECTION_URL:-http://localhost:8000/graphql}
+generates:
+  generated/schema.ts:
+    plugins:
+      - typescript
