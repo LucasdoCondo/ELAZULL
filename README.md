@@ -42,16 +42,16 @@ pnpm --filter @elazull/api dev
 
 ## Estrutura do monorepo
 
-| Caminho | Papel |
-|---------|-------|
-| `apps/web` | Checkout público + dashboard do comerciante (React, Vite) |
-| `apps/api` | API Fastify, máquina de estados, webhooks, SSE |
-| `packages/shared` | Schemas Zod e tipos compartilhados |
+| Caminho                 | Papel                                                                |
+| ----------------------- | -------------------------------------------------------------------- |
+| `apps/web`              | Checkout público + dashboard do comerciante (React, Vite)            |
+| `apps/api`              | API Fastify, máquina de estados, webhooks, SSE                       |
+| `packages/shared`       | Schemas Zod e tipos compartilhados                                   |
 | `packages/zkool-client` | Cliente isolado do zkool_graphql (tipos gerados via graphql-codegen) |
-| `packages/settlement` | Interface `SettlementAdapter` + implementação NEAR Intents |
-| `contracts/` | Contrato de recibo (Solidity, Foundry) |
-| `infra/` | Dockerfiles, compose |
-| `docs/` | Requisitos, ADRs, modelagem de ameaças, roadmap |
+| `packages/settlement`   | Interface `SettlementAdapter` + implementação NEAR Intents           |
+| `contracts/`            | Contrato de recibo (Solidity, Foundry)                               |
+| `infra/`                | Dockerfiles, compose                                                 |
+| `docs/`                 | Requisitos, ADRs, modelagem de ameaças, roadmap                      |
 
 ## Segurança
 
@@ -60,6 +60,53 @@ pnpm --filter @elazull/api dev
 - Webhooks assinados com HMAC-SHA256, timestamp e janela anti-replay de 5 minutos.
 - Seeds e chaves privadas jamais entram no repositório (gitleaks no CI).
 - Política de divulgação: [SECURITY.md](SECURITY.md).
+
+## API Reference
+
+### Endpoints
+
+| Endpoint | Método | Descrição |
+|----------|--------|-------------|
+| `/health` | GET | Health check do serviço |
+| `/invoices` | POST | Criar novo invoice (RF-001) |
+| `/invoices` | GET | Listar invoices por merchant (RF-002) |
+| `/invoices/:id` | GET | Obter invoice por ID (RF-003) |
+| `/invoices/:id/expire` | POST | Expirar invoice manualmente |
+| `/webhooks/zkool` | POST | Recepção de eventos do zkool-graphql |
+| `/swaps` | POST | Iniciar troca de pagamento ZEC → USDC/BNB |
+| `/swaps/:id/status` | GET | Verificar status da troca |
+| `/swaps/:id/notify` | POST | Notificar depósito recebido |
+| `/metrics` | GET | Métricas Prometheus (text/plain) |
+| `/metrics/json` | GET | Métricas em JSON |
+
+### Schema do Invoice
+
+```typescript
+type CreateInvoiceInput = {
+  amountZec: string;           // Valor em ZEC (como string)
+  currencyTarget: 'USDC' | 'USDT' | 'BNB';
+  amountTarget: string;        // Valor esperado na stablecoin
+  expiresInSeconds?: number;   // Default: 86400 (24h)
+  confirmationsRequired?: number; // Default: 10
+};
+```
+
+### Estados do Invoice
+
+```mermaid
+stateDiagram-v2
+    [*] --> CREATED : POST /invoices
+    CREATED --> AWAITING_PAYMENT
+    AWAITING_PAYMENT --> PAYMENT_DETECTED : webhook/confirmations
+    PAYMENT_DETECTED --> CONFIRMING
+    CONFIRMING --> PAID : n confirmações
+    PAID --> SETTLEMENT_PENDING : iniciar swap
+    SETTLEMENT_PENDING --> SETTLED : Near Intents
+    PAID --> EXPIRED : timeout
+    AWAITING_PAYMENT --> EXPIRED : timeout
+    PAYMENT_DETECTED --> UNDERPAID : valor insuficiente
+    PAYMENT_DETECTED --> OVERPAID : valor excessivo
+```
 
 ## Licença
 

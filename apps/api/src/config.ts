@@ -12,9 +12,7 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32),
   ZKOOL_GRAPHQL_URL: z.string().url(),
   ZKOOL_WS_URL: z.string().startsWith('ws'),
-  ZKOOL_ALLOW_UNAUTHENTICATED: z
-    .enum(['true', 'false'])
-    .default('true'),
+  ZKOOL_ALLOW_UNAUTHENTICATED: z.enum(['true', 'false']).default('true'),
   ZKOOL_MERCHANT_ACCOUNT_ID: z.coerce.number().int().positive(),
   NEAR_INTENTS_BASE_URL: z.string().url().default('https://1click.chaindefuser.com'),
   NEAR_INTENTS_API_KEY: z.string().optional(),
