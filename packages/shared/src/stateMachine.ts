@@ -14,16 +14,16 @@ export type DomainEvent =
   | { kind: 'expired' }
   | { kind: 'manualExpire' };
 
-const TRANSITIONS: Readonly<Record<string, readonly InvoiceStatus[]>> = {
-  CREATED: ['AWAITING_PAYMENT', 'EXPIRED'],
-  AWAITING_PAYMENT: ['PAYMENT_DETECTED', 'UNDERPAID', 'OVERPAID', 'EXPIRED'],
-  PAYMENT_DETECTED: ['CONFIRMING', 'UNDERPAID', 'OVERPAID', 'EXPIRED'],
-  CONFIRMING: ['PAID', 'UNDERPAID', 'EXPIRED'],
-  UNDERPAID: ['PAID', 'EXPIRED'],
-  OVERPAID: ['PAID', 'EXPIRED'],
-  PAID: ['SETTLEMENT_PENDING', 'FAILED'],
-  SETTLEMENT_PENDING: ['SETTLED', 'FAILED'],
-} as const;
+const TRANSITIONS: ReadonlyMap<InvoiceStatus, readonly InvoiceStatus[]> = new Map([
+  ['CREATED', ['AWAITING_PAYMENT', 'EXPIRED']],
+  ['AWAITING_PAYMENT', ['PAYMENT_DETECTED', 'UNDERPAID', 'OVERPAID', 'EXPIRED']],
+  ['PAYMENT_DETECTED', ['CONFIRMING', 'UNDERPAID', 'OVERPAID', 'EXPIRED']],
+  ['CONFIRMING', ['PAID', 'UNDERPAID', 'EXPIRED']],
+  ['UNDERPAID', ['PAID', 'EXPIRED']],
+  ['OVERPAID', ['PAID', 'EXPIRED']],
+  ['PAID', ['SETTLEMENT_PENDING', 'FAILED']],
+  ['SETTLEMENT_PENDING', ['SETTLED', 'FAILED']],
+]);
 
 export type TransitionError =
   | { code: 'TERMINAL_STATE'; from: InvoiceStatus }
@@ -36,7 +36,7 @@ export function nextStatus(
   if (TERMINAL_STATUSES.includes(from)) {
     return err({ code: 'TERMINAL_STATE', from });
   }
-  const allowed = TRANSITIONS[from];
+  const allowed = TRANSITIONS.get(from);
   if (allowed === undefined) {
     return err({ code: 'TERMINAL_STATE', from });
   }
@@ -47,5 +47,5 @@ export function nextStatus(
 }
 
 export function allowedTargets(from: InvoiceStatus): readonly InvoiceStatus[] {
-  return TRANSITIONS[from] ?? [];
+  return TRANSITIONS.get(from) ?? [];
 }

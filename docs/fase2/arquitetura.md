@@ -106,16 +106,16 @@ C4Component
 
 ### Responsabilidade única por componente
 
-| Componente | Responsabilidade | Não faz |
-|------------|------------------|---------|
-| `invoice/` | Ciclo de vida do invoice e transições de estado | Chamar zkool_graphql diretamente (recebe endereço via porta injetada) |
-| `payment/` | Interpretar eventos da subscription e validar valor/recebedor | Decidir liquidação |
-| `notification/` | Entregar eventos aos canais (SSE, webhook) | Validar valor ou tocar banco de invoices além de marcar entregas |
-| `settlement/` | Estado do swap e chamadas ao adapter | Assinar transações ZEC |
-| `receipt/` | Escrever recibo no contrato BSC | Interpretar pagamento |
-| `merchant/` | Identidade, autorização, configuração de webhooks | Conhecer invoices |
-| `events/` | Registro append-only | Editar/deletar eventos |
-| `scheduler/` | Trabalhos periódicos (expiração, retry, polling) | Lógica de negócio |
+| Componente      | Responsabilidade                                              | Não faz                                                               |
+| --------------- | ------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `invoice/`      | Ciclo de vida do invoice e transições de estado               | Chamar zkool_graphql diretamente (recebe endereço via porta injetada) |
+| `payment/`      | Interpretar eventos da subscription e validar valor/recebedor | Decidir liquidação                                                    |
+| `notification/` | Entregar eventos aos canais (SSE, webhook)                    | Validar valor ou tocar banco de invoices além de marcar entregas      |
+| `settlement/`   | Estado do swap e chamadas ao adapter                          | Assinar transações ZEC                                                |
+| `receipt/`      | Escrever recibo no contrato BSC                               | Interpretar pagamento                                                 |
+| `merchant/`     | Identidade, autorização, configuração de webhooks             | Conhecer invoices                                                     |
+| `events/`       | Registro append-only                                          | Editar/deletar eventos                                                |
+| `scheduler/`    | Trabalhos periódicos (expiração, retry, polling)              | Lógica de negócio                                                     |
 
 ---
 

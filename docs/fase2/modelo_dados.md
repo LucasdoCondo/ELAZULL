@@ -226,12 +226,12 @@ CREATE TABLE idempotency_keys (
 
 ## Regras de integridade
 
-| Regra | Implementação |
-|-------|---------------|
-| Um invoice tem no máximo uma liquidação | `settlements.invoice_id UNIQUE` |
-| Idempotência de pagamento por (invoice, txid) | `UNIQUE (invoice_id, txid)` em `payments` |
-| Idempotência de entrega de webhook | `UNIQUE (webhook_endpoint_id, event_id)` |
-| Estados válidos | `CHECK` constraints — a máquina de estados vive no código, o banco rejeita estados inválidos |
-| Event store append-only | Sem `UPDATE`/`DELETE`; usuário do banco da API tem apenas `INSERT/SELECT` em `invoice_events` |
-| Transações multi-tabela | Mudança de estado + evento + payment sempre na mesma transação SQL |
-| Sem dados sensíveis | `api_key_hash` e `secret_hash` armazenam apenas SHA-256; nada de seeds ou chaves privadas |
+| Regra                                         | Implementação                                                                                 |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Um invoice tem no máximo uma liquidação       | `settlements.invoice_id UNIQUE`                                                               |
+| Idempotência de pagamento por (invoice, txid) | `UNIQUE (invoice_id, txid)` em `payments`                                                     |
+| Idempotência de entrega de webhook            | `UNIQUE (webhook_endpoint_id, event_id)`                                                      |
+| Estados válidos                               | `CHECK` constraints — a máquina de estados vive no código, o banco rejeita estados inválidos  |
+| Event store append-only                       | Sem `UPDATE`/`DELETE`; usuário do banco da API tem apenas `INSERT/SELECT` em `invoice_events` |
+| Transações multi-tabela                       | Mudança de estado + evento + payment sempre na mesma transação SQL                            |
+| Sem dados sensíveis                           | `api_key_hash` e `secret_hash` armazenam apenas SHA-256; nada de seeds ou chaves privadas     |

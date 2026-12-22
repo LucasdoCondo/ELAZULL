@@ -21,17 +21,47 @@ export type InvoiceStatus = z.infer<typeof invoiceStatusSchema>;
 /** Terminal statuses accept no outgoing transitions. */
 export const TERMINAL_STATUSES: readonly InvoiceStatus[] = ['SETTLED', 'EXPIRED', 'FAILED'];
 
+/** Input de criação de invoice (RF-001) */
 export const createInvoiceInputSchema = z.object({
-  amountZec: z.number().positive().max(21000000),
+  merchantId: z.string().uuid(),
+  amountZec: z.string().regex(/^\d+(\.\d+)?$/),
   currencyTarget: z.enum(['USDC', 'USDT', 'BNB']),
-  amountTarget: z.number().positive(),
+  amountTarget: z.string().regex(/^\d+(\.\d+)?$/),
   /** Hours; business rule BN-001: 1h..720h. */
-  expiresInSeconds: z.number().int().min(3600).max(30 * 24 * 3600).default(24 * 3600),
-  confirmationsRequired: z.number().int().min(1).max(100).default(10),
+  expiresInSeconds: z
+    .number()
+    .int()
+    .min(3600)
+    .default(24 * 3600),
+  confirmationsRequired: z.number().int().min(1).default(10),
 });
 export type CreateInvoiceInput = z.infer<typeof createInvoiceInputSchema>;
 
-/** Amount tolerance, business rule BN-002: ±1%. */
+/** Output de criação de invoice */
+export type CreateInvoiceResult = {
+  id: string;
+  zecAddress: string;
+  zecAddressDiversifierIndex: string;
+};
+
+/** Estado do Invoice para persistência */
+export type InvoiceRow = {
+  id: string;
+  merchantId: string;
+  status: InvoiceStatus;
+  amountZec: string;
+  currencyTarget: string;
+  amountTarget: string;
+  zecAddress: string | null;
+  diversifierIndex: number | null;
+  confirmationsRequired: number;
+  confirmationsReceived: number;
+  expiresAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/** Amount tolerance, business rule BN-002: ±1% = 100 basis points */
 export const VALUE_TOLERANCE_BPS = 100;
 
 export const amountDivergenceSchema = z.object({

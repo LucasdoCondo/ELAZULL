@@ -54,7 +54,9 @@ export class NearIntentsAdapter implements SettlementAdapter {
     private readonly baseUrl: string,
     private readonly apiKey: string | undefined,
     private readonly fetchImpl: typeof fetch = fetch,
-  ) {}
+  ) {
+    if (this.apiKey === '') throw new Error('API key must be undefined or non-empty');
+  }
 
   private async call(
     method: 'GET' | 'POST',
@@ -66,7 +68,11 @@ export class NearIntentsAdapter implements SettlementAdapter {
       headers['X-API-Key'] = this.apiKey;
     }
     try {
-      const res = await this.fetchImpl(url, { method, headers, body });
+      const init: RequestInit = { method, headers };
+      if (body !== undefined) {
+        init.body = body;
+      }
+      const res = await this.fetchImpl(url, init);
       const text = await res.text();
       if (!res.ok) {
         return err({ code: 'HTTP', status: res.status, detail: text.slice(0, 500) });
@@ -105,16 +111,20 @@ export class NearIntentsAdapter implements SettlementAdapter {
     });
   }
 
-  async createDeposit(quote: Quote): Promise<Result<DepositInfo, SettlementError>> {
+  createDeposit(quote: Quote): Promise<Result<DepositInfo, SettlementError>> {
     // A dry=false quote is what creates the deposit address (1Click contract).
     if (quote.depositAddress === null) {
-      return err({ code: 'INVALID_REQUEST', detail: 'quote has no deposit address (dry quote?)' });
+      return Promise.resolve(
+        err({ code: 'INVALID_REQUEST', detail: 'quote has no deposit address (dry quote?)' }),
+      );
     }
-    return ok({
-      depositAddress: quote.depositAddress,
-      depositMemo: quote.depositMemo,
-      rawResponse: JSON.stringify(quote),
-    });
+    return Promise.resolve(
+      ok({
+        depositAddress: quote.depositAddress,
+        depositMemo: quote.depositMemo,
+        rawResponse: JSON.stringify(quote),
+      }),
+    );
   }
 
   async getStatus(deposit: DepositInfo): Promise<Result<SwapStatus, SettlementError>> {
@@ -132,12 +142,17 @@ export class NearIntentsAdapter implements SettlementAdapter {
     const phase = PHASES[parsed.data.status] ?? 'UNKNOWN';
     return ok({
       phase,
-      destinationTxHashes: (parsed.data.swapDetails?.destinationChainTxHashes ?? []).map((h) => h.hash),
+      destinationTxHashes: (parsed.data.swapDetails?.destinationChainTxHashes ?? []).map(
+        (h) => h.hash,
+      ),
       rawResponse: res.value,
     });
   }
 
-  async notifyDeposit(deposit: DepositInfo, txHash: string): Promise<Result<void, SettlementError>> {
+  async notifyDeposit(
+    deposit: DepositInfo,
+    txHash: string,
+  ): Promise<Result<void, SettlementError>> {
     const res = await this.call(
       'POST',
       `${this.baseUrl}/v0/deposit/submit`,

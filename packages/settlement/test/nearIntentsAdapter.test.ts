@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { FetchLike } from '../src/types.js';
 import { NearIntentsAdapter } from '../src/nearIntentsAdapter.js';
 
 const quoteJson = JSON.stringify({
@@ -14,8 +15,10 @@ const quoteJson = JSON.stringify({
 });
 
 function makeAdapter(body: string, status = 200): NearIntentsAdapter {
-  const fakeFetch = (async () =>
-    new Response(body, { status, headers: { 'content-type': 'application/json' } })) as typeof fetch;
+  const fakeFetch: FetchLike = () =>
+    Promise.resolve(
+      new Response(body, { status, headers: { 'content-type': 'application/json' } }),
+    );
   return new NearIntentsAdapter('https://1click.test', 'key', fakeFetch);
 }
 

@@ -59,3 +59,6 @@ export interface SettlementAdapter {
 }
 
 export const ZEC_ASSET: AssetId = 'nep141:zec.omft.near';
+
+/** Fetch-like function abstracted for testability. Accepts unused params. */
+export type FetchLike = (...args: [url: string, init?: RequestInit]) => Promise<Response>;

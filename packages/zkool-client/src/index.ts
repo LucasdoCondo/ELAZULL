@@ -43,25 +43,25 @@ export interface ReceivingAddress {
 }
 
 export class ZkoolClient {
-  private readonly http: GraphQLClient;
-
   constructor(
     private readonly httpUrl: string,
     private readonly wsUrl: string,
     private readonly authToken?: () => string | undefined,
-  ) {
-    this.http = new GraphQLClient(httpUrl, {
-      headers: () => {
-        const token = this.authToken?.();
-        return token === undefined ? {} : { authorization: `Bearer ${token}` };
-      },
-    });
+  ) {}
+
+  private authHeaders(): Record<string, string> {
+    const token = this.authToken?.();
+    return token === undefined ? {} : { authorization: `Bearer ${token}` };
+  }
+
+  private client(): GraphQLClient {
+    return new GraphQLClient(this.httpUrl);
   }
 
   /** Health check: a cheap unauthenticated query proves the server is alive. */
   async ping(): Promise<Result<void, WalletError>> {
     try {
-      await this.http.request<{ apiVersion: string }>({ query: '{ apiVersion }' });
+      await this.client().request<{ apiVersion: string }>('{ apiVersion }', {}, this.authHeaders());
       return ok(undefined);
     } catch (cause) {
       return err({ code: 'UNREACHABLE', detail: String(cause) });
@@ -71,10 +71,11 @@ export class ZkoolClient {
   /** Derive the next receiving address for the account (mutation newAddresses). */
   async newReceivingAddress(accountId: number): Promise<Result<ReceivingAddress, WalletError>> {
     try {
-      const res = await this.http.request<{ newAddresses: Record<string, unknown> }>({
-        document: `mutation ($idAccount: Int!) { newAddresses(idAccount: $idAccount) { ua orchard sapling diversifierIndex } }`,
-        variables: { idAccount: accountId },
-      });
+      const res = await this.client().request<{ newAddresses: Record<string, unknown> }>(
+        `mutation ($idAccount: Int!) { newAddresses(idAccount: $idAccount) { ua orchard sapling diversifierIndex } }`,
+        { idAccount: accountId },
+        this.authHeaders(),
+      );
       const parsed = z
         .object({
           ua: z.string().nullable(),
@@ -103,12 +104,12 @@ export class ZkoolClient {
       shouldRetry: () => true,
     });
     const query = `subscription ($idAccount: Int!) { events(idAccount: $idAccount) { type height txid value notes { value address memo } } }`;
-    const self = this;
     return {
       async *[Symbol.asyncIterator]() {
         for await (const payload of ws.iterate({ query, variables: { idAccount: accountId } })) {
-          const raw = (payload as { data?: { events?: unknown } }).data?.events;
-          const mapped = mapZkoolEvent(raw);
+          const envelope = wsEnvelopeSchema.safeParse(payload);
+          if (!envelope.success) continue;
+          const mapped = mapZkoolEvent(envelope.data.data?.events);
           if (mapped === undefined) continue;
           const parsed = walletEventSchema.safeParse(mapped);
           if (!parsed.success) {
@@ -116,21 +117,36 @@ export class ZkoolClient {
           }
           yield parsed.data;
         }
-        void self; // keep reference alive alongside the socket
       },
     };
   }
 }
 
+const wsEnvelopeSchema = z.object({
+  data: z.object({ events: z.unknown() }).optional(),
+});
+
+const zkoolEventSchema = z.object({
+  type: z.string(),
+  height: z.number().optional(),
+  txid: z.string().optional(),
+  notes: z.array(z.unknown()).optional(),
+});
+
 /** Map the zkool Event shape (type: BLOCK|TX|DKG) to our discriminated union. */
-function mapZkoolEvent(raw: unknown): { kind: 'tx' | 'block'; [k: string]: unknown } | undefined {
-  if (typeof raw !== 'object' || raw === null) return undefined;
-  const r = raw as { type?: string; txid?: string; height?: number; notes?: unknown };
-  if (r.type === 'TX') {
-    return { kind: 'tx', txid: String(r.txid ?? ''), notes: (r.notes as unknown[]) ?? [] };
+function mapZkoolEvent(raw: unknown): WalletEvent | undefined {
+  const parsed = zkoolEventSchema.safeParse(raw);
+  if (!parsed.success) return undefined;
+  const { type, txid, height, notes } = parsed.data;
+  if (type === 'TX') {
+    const noteList = (notes ?? []).flatMap((n) => {
+      const p = unconfirmedNoteSchema.safeParse(n);
+      return p.success ? [p.data] : [];
+    });
+    return { kind: 'tx', txid: txid ?? '', notes: noteList };
   }
-  if (r.type === 'BLOCK') {
-    return { kind: 'block', height: Number(r.height ?? -1) };
+  if (type === 'BLOCK' && height !== undefined) {
+    return { kind: 'block', height };
   }
   return undefined;
 }

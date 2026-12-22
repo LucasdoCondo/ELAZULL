@@ -34,8 +34,12 @@ export interface WalletPort {
 }
 
 export type WalletEvent =
-  | { kind: "tx"; txid: string; notes: Array<{ address: string; value: string; memo: string | null }> }
-  | { kind: "block"; height: number };
+  | {
+      kind: 'tx';
+      txid: string;
+      notes: Array<{ address: string; value: string; memo: string | null }>;
+    }
+  | { kind: 'block'; height: number };
 ```
 
 - Tipos GraphQL gerados com graphql-codegen a partir do schema real (`POST /graphql` → introspection).
@@ -59,21 +63,24 @@ export interface SettlementAdapter {
 ```ts
 /** Toda transição passa por aqui; valida origem→destino contra a tabela da Fase 1. */
 export interface InvoiceStateMachine {
-  apply(invoice: InvoiceRow, event: DomainEvent): Result<{ next: InvoiceStatus; effects: Effect[] }, TransitionError>;
+  apply(
+    invoice: InvoiceRow,
+    event: DomainEvent,
+  ): Result<{ next: InvoiceStatus; effects: Effect[] }, TransitionError>;
 }
 
 export type DomainEvent =
-  | { kind: "addressAssigned"; address: string; diversifierIndex: string }
-  | { kind: "paymentDetected"; txid: string; amountZec: string }
-  | { kind: "confirmationProgress"; confirmations: number }
-  | { kind: "paid" }
-  | { kind: "expired" }
-  | { kind: "manualExpire" };
+  | { kind: 'addressAssigned'; address: string; diversifierIndex: string }
+  | { kind: 'paymentDetected'; txid: string; amountZec: string }
+  | { kind: 'confirmationProgress'; confirmations: number }
+  | { kind: 'paid' }
+  | { kind: 'expired' }
+  | { kind: 'manualExpire' };
 
 export type Effect =
-  | { kind: "persistPayment"; txid: string; amountZec: string }
-  | { kind: "emitEvent"; eventType: string; payload: Record<string, unknown> }
-  | { kind: "startSettlement" };
+  | { kind: 'persistPayment'; txid: string; amountZec: string }
+  | { kind: 'emitEvent'; eventType: string; payload: Record<string, unknown> }
+  | { kind: 'startSettlement' };
 ```
 
 ## 4. Barramento de notificação (`apps/api/src/notification`)
@@ -81,18 +88,25 @@ export type Effect =
 ```ts
 export interface NotificationBus {
   /** Publica evento: grava delivery rows e empurra via SSE; webhooks ficam a cargo do scheduler. */
-  publish(event: { invoiceId: string; type: string; payload: Record<string, unknown> }): Promise<void>;
+  publish(event: {
+    invoiceId: string;
+    type: string;
+    payload: Record<string, unknown>;
+  }): Promise<void>;
   /** Stream SSE assinado (dashboard) ou público por invoice (checkout). */
-  subscribe(filter: { merchantId?: string; invoiceId?: string }, lastEventId?: bigint): AsyncIterable<StreamEvent>;
+  subscribe(
+    filter: { merchantId?: string; invoiceId?: string },
+    lastEventId?: bigint,
+  ): AsyncIterable<StreamEvent>;
 }
 ```
 
 ## 5. Regras de convivência
 
-| Regra | Detalhe |
-|-------|---------|
-| Zod na fronteira | Toda resposta do zkool_graphql e da 1Click é validada com Zod antes de virar tipo de domínio |
-| Result, não throw | Falhas de domínio são `Result` tipado; exceções só para bugs de programação |
-| Transação única | `apply()` + efeitos de persistência + event store em uma transação SQL |
-| requestId | Todo efeito assíncrono carrega o `requestId`/`eventId` para correlação em logs |
-| Sem lógica de negócio em controllers | Controllers Fastify só validam entrada, chamam o módulo do domínio e mapeiam resposta HTTP |
+| Regra                                | Detalhe                                                                                      |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Zod na fronteira                     | Toda resposta do zkool_graphql e da 1Click é validada com Zod antes de virar tipo de domínio |
+| Result, não throw                    | Falhas de domínio são `Result` tipado; exceções só para bugs de programação                  |
+| Transação única                      | `apply()` + efeitos de persistência + event store em uma transação SQL                       |
+| requestId                            | Todo efeito assíncrono carrega o `requestId`/`eventId` para correlação em logs               |
+| Sem lógica de negócio em controllers | Controllers Fastify só validam entrada, chamam o módulo do domínio e mapeiam resposta HTTP   |

@@ -16,7 +16,9 @@ describe('boot configuration', () => {
   });
 
   it('rejects short JWT secrets', () => {
-    expect(() => loadConfig({ ...validEnv, JWT_SECRET: 'short' })).toThrowError(/refusing to start/);
+    expect(() => loadConfig({ ...validEnv, JWT_SECRET: 'short' })).toThrowError(
+      /refusing to start/,
+    );
   });
 
   it('accepts a valid minimal configuration', () => {

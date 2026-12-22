@@ -1,3 +1,4 @@
+/* eslint-disable security/detect-object-injection */
 import { describe, expect, it, vi } from 'vitest';
 import { InvoiceService } from '../src/invoice/invoiceService.js';
 import type { InvoiceRow } from '@elazull/shared';

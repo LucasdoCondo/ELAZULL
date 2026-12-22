@@ -65,28 +65,28 @@ pnpm --filter @elazull/api dev
 
 ### Endpoints
 
-| Endpoint | Método | Descrição |
-|----------|--------|-------------|
-| `/health` | GET | Health check do serviço |
-| `/invoices` | POST | Criar novo invoice (RF-001) |
-| `/invoices` | GET | Listar invoices por merchant (RF-002) |
-| `/invoices/:id` | GET | Obter invoice por ID (RF-003) |
-| `/invoices/:id/expire` | POST | Expirar invoice manualmente |
-| `/webhooks/zkool` | POST | Recepção de eventos do zkool-graphql |
-| `/swaps` | POST | Iniciar troca de pagamento ZEC → USDC/BNB |
-| `/swaps/:id/status` | GET | Verificar status da troca |
-| `/swaps/:id/notify` | POST | Notificar depósito recebido |
-| `/metrics` | GET | Métricas Prometheus (text/plain) |
-| `/metrics/json` | GET | Métricas em JSON |
+| Endpoint               | Método | Descrição                                 |
+| ---------------------- | ------ | ----------------------------------------- |
+| `/health`              | GET    | Health check do serviço                   |
+| `/invoices`            | POST   | Criar novo invoice (RF-001)               |
+| `/invoices`            | GET    | Listar invoices por merchant (RF-002)     |
+| `/invoices/:id`        | GET    | Obter invoice por ID (RF-003)             |
+| `/invoices/:id/expire` | POST   | Expirar invoice manualmente               |
+| `/webhooks/zkool`      | POST   | Recepção de eventos do zkool-graphql      |
+| `/swaps`               | POST   | Iniciar troca de pagamento ZEC → USDC/BNB |
+| `/swaps/:id/status`    | GET    | Verificar status da troca                 |
+| `/swaps/:id/notify`    | POST   | Notificar depósito recebido               |
+| `/metrics`             | GET    | Métricas Prometheus (text/plain)          |
+| `/metrics/json`        | GET    | Métricas em JSON                          |
 
 ### Schema do Invoice
 
 ```typescript
 type CreateInvoiceInput = {
-  amountZec: string;           // Valor em ZEC (como string)
+  amountZec: string; // Valor em ZEC (como string)
   currencyTarget: 'USDC' | 'USDT' | 'BNB';
-  amountTarget: string;        // Valor esperado na stablecoin
-  expiresInSeconds?: number;   // Default: 86400 (24h)
+  amountTarget: string; // Valor esperado na stablecoin
+  expiresInSeconds?: number; // Default: 86400 (24h)
   confirmationsRequired?: number; // Default: 10
 };
 ```
@@ -106,6 +106,48 @@ stateDiagram-v2
     AWAITING_PAYMENT --> EXPIRED : timeout
     PAYMENT_DETECTED --> UNDERPAID : valor insuficiente
     PAYMENT_DETECTED --> OVERPAID : valor excessivo
+```
+
+## Deploy em Produção
+
+### Pré-requisitos
+
+- Docker Engine 24+ ou Kubernetes
+- Dominio apontando para o servidor
+- Certificado SSL (auto-provisionado via Let's Encrypt pelo Caddy)
+
+### Deploy rápido
+
+```bash
+# 1. Copiar e configurar .env
+cd infra
+cp .env.example.production .env
+# Editar valores secretos
+
+# 2. Build e deploy
+docker compose -f docker-compose.production.yml up -d
+```
+
+### Variáveis de Ambiente
+
+| Variável               | Descrição                | Exemplo                                 |
+| ---------------------- | ------------------------ | --------------------------------------- |
+| `DATABASE_PASSWORD`    | Senha do PostgreSQL      | `secure-password-123`                   |
+| `JWT_SECRET`           | Chave JWT (64 chars hex) | `$(openssl rand -hex 32)`               |
+| `ZKOOL_GRAPHQL_URL`    | URL do zkool-graphql     | `https://zkool.example.com/graphql`     |
+| `ZKOOL_WS_URL`         | WebSocket URL            | `wss://zkool.example.com/subscriptions` |
+| `NEAR_INTENTS_API_KEY` | API Key 1Click           | `your-api-key-here`                     |
+| `REDIS_PASSWORD`       | Senha Redis              | `secure-redis-password`                 |
+
+### Escalabilidade
+
+O API pode ser replicado atrás do Caddy:
+
+```yaml
+# Em docker-compose.production.yml
+api:
+  deploy:
+    replicas: 3 # Horizontal scaling
 ```
 
 ## Licença

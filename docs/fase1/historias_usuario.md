@@ -15,6 +15,7 @@
 **para que** meu cliente possa pagar em ZEC blindado sem expor seus dados pessoais.
 
 **Critérios de aceite:**
+
 - [ ] Preencho valor, moeda de recebimento e prazo de expiração.
 - [ ] Recebo invoiceId, endereço ZEC shielded gerado, QR code e link de pagamento público.
 - [ ] O endereço ZEC é único para este invoice.
@@ -27,6 +28,7 @@
 **para que** saiba quando um pagamento foi detectado, confirmado ou liquidado sem precisar atualizar a página.
 
 **Critérios de aceite:**
+
 - [ ] O dashboard exibe status atualizado via SSE/WebSocket.
 - [ ] As transições de estado são refletidas em ≤ 5 segundos.
 - [ ] Estados visíveis: aguardando pagamento, pagamento detectado, confirmando, pago, liquidando, liquidado, expirado, falhou.
@@ -38,6 +40,7 @@
 **para que** possa integrar com meu sistema interno de forma segura.
 
 **Critérios de aceite:**
+
 - [ ] Cada webhook inclui HMAC-SHA256 do corpo e timestamp.
 - [ ] Assinatura é verificada em tempo constante.
 - [ ] Mensagens fora da janela de tempo (5 min) são rejeitadas (proteção contra replay).
@@ -50,6 +53,7 @@
 **para que** possa fazer auditoria e conciliação financeira.
 
 **Critérios de aceite:**
+
 - [ ] Lista ordenada de eventos: criado, pagamento detectado, confirmando, pago, liquidando, liquidado, expirado, falhou.
 - [ ] Cada evento tem tipo, payload e timestamp.
 - [ ] Endpoint: GET /invoices/:id/events.
@@ -65,6 +69,7 @@
 **sem** criar conta ou expor o restante da minha carteira ZEC.
 
 **Critérios de aceite:**
+
 - [ ] Página pública /checkout/:invoiceId exibe endereço ZEC, valor, QR code e prazo.
 - [ ] Não é necessário autenticação para visualizar a página de checkout.
 - [ ] Nenhum dado pessoal do comprador é coletado.
@@ -76,6 +81,7 @@
 **para que** saiba que o comerciante foi notificado e o recibo será emitido.
 
 **Critérios de aceite:**
+
 - [ ] Interface mostra transição: aguardando → pagamento detectado → confirmando → pago.
 - [ ] Recibo on-chain verificável é exibido após liquidação (contrato BSC testnet).
 - [ ] Nenhum dado da carteira do comprador é exposto on-chain.
@@ -91,6 +97,7 @@
 **para que** possa detectar problemas na detecção de pagamentos.
 
 **Critérios de aceite:**
+
 - [ ] GET /health retorna 200 com status de cada dependência.
 - [ ] Endpoint não requer autenticação (health check público).
 
@@ -101,6 +108,7 @@
 **para que** controlo quem recebe notificações de mudança de status.
 
 **Critérios de aceite:**
+
 - [ ] POST /webhooks cadastra URL e segredo HMAC.
 - [ ] GET /webhooks lista configurações ativas.
 - [ ] DELETE /webhooks/:id remove uma configuração.

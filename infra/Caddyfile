@@ -1,0 +1,38 @@
+# Caddy configuration for Elazull production
+# HTTPS auto-provisioned via Let's Encrypt
+
+$app_domain = "elazull.example.com"
+
+# API backend
+elazull.example.com {
+    reverse_proxy api:3000 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_addr}
+        header_up X-Forwarded-For {remote_addr}
+        header_up X-Forwarded-Proto {scheme}
+    }
+    encode gzip
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        X-XSS-Protection "1; mode=block"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+}
+
+# Web frontend (optional sub-domain)
+dashboard.elazull.example.com {
+    reverse_proxy web:80 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_addr}
+        header_up X-Forwarded-For {remote_addr}
+        header_up X-Forwarded-Proto {scheme}
+    }
+    encode gzip
+}
+
+# Health check endpoint (no TLS)
+health.elazull.example.com {
+    reverse_proxy api:3000/health
+}

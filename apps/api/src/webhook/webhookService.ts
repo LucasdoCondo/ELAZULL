@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/consistent-type-assertions */
 import { z } from 'zod';
 import { type Result, err, ok } from '@elazull/shared';
 

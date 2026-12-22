@@ -1,0 +1,115 @@
+name: elazull-production
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: elazull-redis
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    command: redis-server --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redisdata:/var/lib/redis
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16.2-alpine
+    container_name: elazull-postgres
+    environment:
+      POSTGRES_USER: elazull
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: elazull_production
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U elazull']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    # Production security
+    security_opt:
+      - no-new-privileges:true
+    read_only: false
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.api.production
+    image: elazull/api:latest
+    environment:
+      DATABASE_URL: postgresql://elazull:${DATABASE_PASSWORD}@postgres:5432/elazull_production
+      API_PORT: 3000
+      API_HOST: 0.0.0.0
+      JWT_SECRET: ${JWT_SECRET}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      ZKOOL_GRAPHQL_URL: ${ZKOOL_GRAPHQL_URL}
+      ZKOOL_WS_URL: ${ZKOOL_WS_URL}
+      ZKOOL_ALLOW_UNAUTHENTICATED: 'false'
+      ZKOOL_MERCHANT_ACCOUNT_ID: 1
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      NEAR_INTENTS_BASE_URL: ${NEAR_INTENTS_BASE_URL}
+      NEAR_INTENTS_API_KEY: ${NEAR_INTENTS_API_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - '3000:3000'
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+    restart: unless-stopped
+    # Production security
+    security_opt:
+      - no-new-privileges:true
+    read_only: false
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web.production
+    image: elazull/web:latest
+    environment:
+      VITE_API_URL: http://api:3000
+    depends_on:
+      - api
+    ports:
+      - '80:80'
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: elazull-caddy
+    ports:
+      - '443:443'
+      - '80:80'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+  caddy_config:
