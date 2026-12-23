@@ -150,6 +150,39 @@ api:
     replicas: 3 # Horizontal scaling
 ```
 
+## Skills de Desenvolvimento
+
+Este repositório contém skills de programação adaptadas do [Claude Code Skills](https://github.com/Michae2xl/claude-skills-michael) para uso no DeepSeek Harness.
+
+### Skills Disponíveis
+
+| Skill               | Descrição                  | Arquivo                            |
+| ------------------- | -------------------------- | ---------------------------------- |
+| `fastify`           | Padrões para APIs Fastify  | `docs/skills/fastify.md`           |
+| `typescript`        | Boas práticas TypeScript   | `docs/skills/typescript.md`        |
+| `zod`               | Validação com Zod          | `docs/skills/zod.md`               |
+| `postgres-patterns` | Padrões de PostgreSQL      | `docs/skills/postgres-patterns.md` |
+| `eslint`            | Configuração ESLint        | `docs/skills/eslint.md`            |
+| `api-design`        | Design de API para Elazull | `docs/skills/api-design.md`        |
+
+### Como Usar
+
+```bash
+# Ver uma skill específica
+cat docs/skills/fastify.md
+
+# Ou usar em prompts
+# "Use the fastify skill to refactor this route handler..."
+```
+
+### Sincronizar Skills
+
+Para baixar skills atualizadas do repositório original:
+
+```bash
+node scripts/sync-claude-skills.js
+```
+
 ## Licença
 
 MIT — [LICENSE](LICENSE).
