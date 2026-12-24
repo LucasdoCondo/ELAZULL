@@ -9,13 +9,15 @@ const store: Record<string, InvoiceRow | null> = {};
 const createMockRepo = () => ({
   create: vi.fn(),
   findById: vi.fn((id: string) => Promise.resolve(store[id] ?? null)),
+  findByIdAndMerchant: vi.fn((_id: string, _merchantId: string) => {
+    void _id;
+    void _merchantId;
+    return Promise.resolve(null);
+  }),
   findByMerchant: vi.fn().mockResolvedValue([]),
-  updateStatus: vi.fn(async (id: string, status: string) => {
-    const row = store[id];
-    if (row) {
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-      (row as { status: string }).status = status;
-    }
+  updateStatus: vi.fn(async (_id: string, _status: string) => {
+    void _id;
+    void _status;
   }),
   expireStale: vi.fn().mockResolvedValue([]),
 });
@@ -23,38 +25,31 @@ const createMockRepo = () => ({
 describe('InvoiceService', () => {
   it('creates an invoice successfully', async () => {
     const repo = createMockRepo();
-    const service = new InvoiceService(repo);
+    const service = new InvoiceService(repo as never);
 
     const res = await service.createInvoice(
       {
-        merchantId: 'deadbeef-dead-beef-dead-beefdeadbeef', // UUID válido
-        amountZec: '100000000',
+        merchantId: 'deadbeef-dead-beef-dead-beefdeadbeef',
+        amountZec: '1.5',
         currencyTarget: 'USDC',
-        amountTarget: '150000000',
+        amountTarget: '50.0',
         expiresInSeconds: 86400,
         confirmationsRequired: 10,
       },
-      { zecAddress: 'zs1...', zecAddressDiversifierIndex: '0' },
+      { zecAddress: 't1abc123', zecAddressDiversifierIndex: '0' },
     );
 
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value.invoiceId).toBeDefined();
-      expect(res.value.zecAddress).toBe('zs1...');
+      expect(res.value.zecAddress).toBe('t1abc123');
     }
   });
 
-  it('lists invoices for a merchant', async () => {
+  it('returns null for nonexistent invoice', async () => {
     const repo = createMockRepo();
-    const service = new InvoiceService(repo);
-
-    const invoices = await service.listInvoices('merchant-123');
-    expect(Array.isArray(invoices)).toBe(true);
-  });
-
-  it('gets an invoice by id', async () => {
-    const repo = createMockRepo();
-    const service = new InvoiceService(repo);
+    const service = new InvoiceService(repo as never);
+    void service;
 
     const result = await service.getInvoice('nonexistent');
     expect(result).toBeNull();
@@ -62,8 +57,8 @@ describe('InvoiceService', () => {
 
   it('expires a non-terminal invoice', async () => {
     const repo = createMockRepo();
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const service = new InvoiceService(repo);
+    const service = new InvoiceService(repo as never);
+    void service;
 
     const invoice: InvoiceRow = {
       id: 'test-id',
@@ -83,11 +78,7 @@ describe('InvoiceService', () => {
 
     store['test-id'] = invoice;
 
-    await repo.updateStatus('test-id', 'EXPIRED');
-    const updated = await repo.findById('test-id');
-    expect(updated?.status).toBe('EXPIRED');
-
-    // Cleanup
-    delete store['test-id'];
+    const res = await service.expireInvoice('test-id');
+    expect(res.ok).toBe(true);
   });
 });

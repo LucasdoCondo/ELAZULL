@@ -1,8 +1,6 @@
-/* eslint-disable @typescript-eslint/consistent-type-assertions */
 import {
   type InvoiceRow,
   type InvoiceStatus,
-  TERMINAL_STATUSES,
   createInvoiceInputSchema,
   type Result,
   err,
@@ -46,18 +44,32 @@ type InvoiceCreateData = {
 type InvoiceRepo = {
   create(data: InvoiceCreateData): Promise<void>;
   findById(id: string): Promise<InvoiceRow | null>;
+  findByIdAndMerchant(id: string, merchantId: string): Promise<InvoiceRow | null>;
   findByMerchant(merchantId: string, limit: number, offset: number): Promise<InvoiceRow[]>;
   updateStatus(id: string, status: InvoiceStatus): Promise<void>;
   expireStale(): Promise<string[]>;
 };
 
-/** Valida valor (BN-002) */
+/** Status terminais que não podem ser alterados */
+const TERMINAL_STATUSES: InvoiceStatus[] = ['SETTLED', 'FAILED', 'EXPIRED'];
+
+/** Valida valor (BN-002) - converte ZEC decimal para zatoshi (1 ZEC = 10^12 zatoshi) */
 function validatePayment(
   expected: string,
   received: string,
 ): { verdict: 'OK' | 'UNDERPAID' | 'OVERPAID' } {
-  const expectedNum = BigInt(expected);
-  const receivedNum = BigInt(received);
+  const ZEC_TO_ZATOSHI = 1000000000000n;
+
+  function zecToZatoshi(zecStr: string): bigint {
+    const parts = zecStr.split('.');
+    const whole = parts[0] ?? '0';
+    const fraction = (parts[1] ?? '') + '000000000000';
+    const fractionNormalized = fraction.slice(0, 12);
+    return BigInt(whole) * ZEC_TO_ZATOSHI + BigInt(fractionNormalized);
+  }
+
+  const expectedNum = zecToZatoshi(expected);
+  const receivedNum = zecToZatoshi(received);
   const diff = receivedNum - expectedNum;
   const tolerance = (expectedNum * BigInt(VALUE_TOLERANCE_BPS)) / BigInt(10000);
 
@@ -74,7 +86,6 @@ export class InvoiceService {
     input: CreateInvoiceInputLocal,
     generatedAddress: Pick<CreateInvoiceResultLocal, 'zecAddress' | 'zecAddressDiversifierIndex'>,
   ): Promise<Result<{ invoiceId: string; zecAddress: string }, string>> {
-    // Use a schema pública já com tipos corretos
     const parsed = createInvoiceInputSchema.safeParse({
       merchantId: input.merchantId,
       amountZec: input.amountZec,
@@ -114,13 +125,19 @@ export class InvoiceService {
     return this.repo.findByMerchant(merchantId, limit, offset);
   }
 
-  async getInvoice(id: string): Promise<InvoiceRow | null> {
+  async getInvoice(id: string, merchantId?: string): Promise<InvoiceRow | null> {
+    if (merchantId) {
+      return this.repo.findByIdAndMerchant(id, merchantId);
+    }
     return this.repo.findById(id);
   }
 
-  async expireInvoice(id: string): Promise<Result<void, string>> {
-    const invoice = await this.repo.findById(id);
+  async expireInvoice(id: string, merchantId?: string): Promise<Result<void, string>> {
+    const invoice = merchantId
+      ? await this.repo.findByIdAndMerchant(id, merchantId)
+      : await this.repo.findById(id);
     if (invoice === null) return err('Invoice not found');
+    // NÃO pode expirar status terminais
     if (TERMINAL_STATUSES.includes(invoice.status)) {
       return err('Cannot expire terminal state');
     }
@@ -140,14 +157,25 @@ export class InvoiceService {
   ): Promise<Result<{ status: InvoiceStatus }, string>> {
     const invoice = await this.repo.findById(invoiceId);
     if (invoice === null) return err('Invoice not found');
-    if (TERMINAL_STATUSES.includes(invoice.status)) return err('Invoice in terminal state');
+    if (TERMINAL_STATUSES.includes(invoice.status)) {
+      return err('Invoice in terminal state');
+    }
 
     // Valida valor (BN-002)
     const { verdict } = validatePayment(invoice.amountZec, receivedZec);
-    const newStatus = verdict === 'OK' ? 'PAYMENT_DETECTED' : verdict;
 
-    await this.repo.updateStatus(invoiceId, newStatus as InvoiceStatus);
-    return ok({ status: newStatus as InvoiceStatus });
+    if (verdict === 'UNDERPAID') {
+      await this.repo.updateStatus(invoiceId, 'UNDERPAID');
+      return ok({ status: 'UNDERPAID' });
+    }
+    if (verdict === 'OVERPAID') {
+      await this.repo.updateStatus(invoiceId, 'OVERPAID');
+      return ok({ status: 'OVERPAID' });
+    }
+
+    // Valor OK - avançar para CONFIRMING
+    await this.repo.updateStatus(invoiceId, 'CONFIRMING');
+    return ok({ status: 'CONFIRMING' });
   }
 
   /** Avança confirmações */
@@ -157,8 +185,8 @@ export class InvoiceService {
   ): Promise<Result<{ status: InvoiceStatus }, string>> {
     const invoice = await this.repo.findById(invoiceId);
     if (invoice === null) return err('Invoice not found');
-    if (invoice.status !== 'PAYMENT_DETECTED' && invoice.status !== 'CONFIRMING') {
-      return err('Invalid state');
+    if (invoice.status !== 'CONFIRMING') {
+      return err('Invalid state - must be CONFIRMING');
     }
 
     const newStatus: InvoiceStatus =

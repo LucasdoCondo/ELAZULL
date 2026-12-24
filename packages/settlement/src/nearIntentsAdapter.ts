@@ -53,6 +53,7 @@ export class NearIntentsAdapter implements SettlementAdapter {
   constructor(
     private readonly baseUrl: string,
     private readonly apiKey: string | undefined,
+    private readonly dryRun: boolean = false,
     private readonly fetchImpl: typeof fetch = fetch,
   ) {
     if (this.apiKey === '') throw new Error('API key must be undefined or non-empty');
@@ -86,7 +87,7 @@ export class NearIntentsAdapter implements SettlementAdapter {
   async quote(req: QuoteRequest): Promise<Result<Quote, SettlementError>> {
     const payload = {
       ...req,
-      dry: true,
+      dry: this.dryRun,
       swapType: 'EXACT_INPUT',
       depositType: 'ORIGIN_CHAIN',
       recipientType: 'DESTINATION_CHAIN',

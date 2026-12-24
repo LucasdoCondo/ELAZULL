@@ -1,19 +1,20 @@
-/* eslint-disable @typescript-eslint/consistent-type-assertions */
+import crypto from 'crypto';
 import { type Result, err, ok } from '@elazull/shared';
 import { NearIntentsAdapter, type SettlementError, type QuoteRequest } from '@elazull/settlement';
 import type { Quote, DepositInfo } from '@elazull/settlement';
 
-type SettlementConfig = {
+export type SettlementConfig = {
   baseUrl: string;
   apiKey?: string;
+  dryRun?: boolean;
 };
 
-type SettlementRepo = {
+export type SettlementRepo = {
   getPendingSwaps: () => Promise<PendingSwap[]>;
   updateSwap: (id: string, data: Partial<PendingSwap>) => Promise<void>;
 };
 
-type PendingSwap = {
+export type PendingSwap = {
   id: string;
   invoiceId: string;
   amountZec: string;
@@ -92,7 +93,11 @@ export class SettlementService {
     cfg: SettlementConfig,
     private readonly repo: SettlementRepo,
   ) {
-    this.adapter = new NearIntentsAdapter(cfg.baseUrl, cfg.apiKey || undefined);
+    this.adapter = new NearIntentsAdapter(
+      cfg.baseUrl,
+      cfg.apiKey || undefined,
+      cfg.dryRun ?? false, // default: não dry-run em produção
+    );
   }
 
   async quote(
@@ -104,8 +109,8 @@ export class SettlementService {
       originAsset: 'nep141:zec.omft.near',
       destinationAsset: destinationToken,
       amount: amountZec,
-      slippageToleranceBps: 100, // 1% tolerance
-      recipient: '0x0000000000000000000000000000000000000000', // placeholder
+      slippageToleranceBps: 100,
+      recipient: '0x0000000000000000000000000000000000000000', // será preenchido com endereço real do merchant
       refundTo: 'placeholder-refund',
       deadline: new Date(Date.now() + 86400000).toISOString(),
     };

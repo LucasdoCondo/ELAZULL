@@ -19,7 +19,7 @@ function makeAdapter(body: string, status = 200): NearIntentsAdapter {
     Promise.resolve(
       new Response(body, { status, headers: { 'content-type': 'application/json' } }),
     );
-  return new NearIntentsAdapter('https://1click.test', 'key', fakeFetch);
+  return new NearIntentsAdapter('https://1click.test', 'key', false, fakeFetch);
 }
 
 describe('NearIntentsAdapter', () => {

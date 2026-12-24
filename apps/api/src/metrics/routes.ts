@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unused-vars, @typescript-eslint/require-await */
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from 'fastify';
 
 // Plugin definition que recebe config injetado

@@ -2,12 +2,14 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
+import crypto from 'crypto';
 import { ZkoolClient } from '@elazull/zkool-client';
 import { loadConfig } from './config.js';
 import { invoiceRoutes } from './invoice/routes.js';
 import { webhookRoutes } from './webhook/routes.js';
 import { settlementRoutes } from './settlement/routes.js';
 import { metricsRoutes } from './metrics/routes.js';
+import { WebhookService } from './webhook/webhookService.js';
 
 /// Module augmentation para Fastify conhecer nosso config
 declare module 'fastify' {
@@ -22,6 +24,7 @@ declare module 'fastify' {
       apiKey: string | undefined;
       nearIntentsBaseUrl: string;
       nearIntentsApiKey: string | undefined;
+      nearIntentsDryRun: boolean;
     };
   }
 }
@@ -69,6 +72,7 @@ export async function buildServer(env: NodeJS.ProcessEnv = process.env) {
     apiKey: undefined,
     nearIntentsBaseUrl: config.NEAR_INTENTS_BASE_URL,
     nearIntentsApiKey: config.NEAR_INTENTS_API_KEY,
+    nearIntentsDryRun: config.NEAR_INTENTS_DRY_RUN,
   });
 
   // Health check — zkool + DB
@@ -94,7 +98,42 @@ export async function buildServer(env: NodeJS.ProcessEnv = process.env) {
   await app.register(invoiceRoutes);
 
   // Register webhook routes (S3)
-  await app.register(webhookRoutes);
+  const webhookRepo: {
+    store: (event: {
+      eventId: string;
+      invoiceId: string;
+      type: string;
+      amountReceived: string;
+      txid: string | undefined;
+      timestamp: Date;
+      chain: string | undefined;
+    }) => Promise<void>;
+    markDelivered: (eventId: string) => Promise<void>;
+    findUndelivered: (limit: number) => Promise<
+      {
+        eventId: string;
+        invoiceId: string;
+        type: string;
+        amountReceived: string;
+        txid: string | undefined;
+        timestamp: Date;
+        chain: string | undefined;
+      }[]
+    >;
+  } = {
+    store: async (_event): Promise<void> => {
+      void _event;
+    },
+    markDelivered: async (_eventId): Promise<void> => {
+      void _eventId;
+    },
+    findUndelivered: async (_limit): Promise<never[]> => {
+      void _limit;
+      return [];
+    },
+  };
+  const webhookService = new WebhookService(webhookRepo);
+  await app.register(webhookRoutes, { webhookService });
 
   // Register settlement routes (S5)
   await app.register(settlementRoutes);

@@ -16,6 +16,7 @@ const envSchema = z.object({
   ZKOOL_MERCHANT_ACCOUNT_ID: z.coerce.number().int().positive(),
   NEAR_INTENTS_BASE_URL: z.string().url().default('https://1click.chaindefuser.com'),
   NEAR_INTENTS_API_KEY: z.string().optional(),
+  NEAR_INTENTS_DRY_RUN: z.coerce.boolean().default(false),
 });
 
 export type AppConfig = z.infer<typeof envSchema>;

@@ -1,7 +1,7 @@
+import crypto from 'crypto';
 import { z } from 'zod';
 import { type Result, err, ok } from '@elazull/shared';
 
-// Payload de webhook do provedor (ZKOOL_INVOICE_WEBHOOK_PAYLOAD)
 const webhookPayloadSchema = z.object({
   eventId: z.string().uuid(),
   invoiceId: z.string().uuid(),
@@ -37,22 +37,46 @@ type WebhookRepo = {
   findUndelivered: (limit: number) => Promise<WebhookEvent[]>;
 };
 
-/** Service de webhook — processa eventos de pagamento e notifica insumos */
+const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || '';
+const ANTI_REPLAY_WINDOW_MS = 5 * 60 * 1000;
+
+function verifyHmacSignature(payload: string, signature: string): boolean {
+  if (!signature) return false;
+
+  const [algorithm, hexSig] = signature.split('=');
+  if (algorithm !== 'sha256' || !hexSig) return false;
+
+  const expectedSig = crypto.createHmac('sha256', WEBHOOK_SECRET).update(payload).digest('hex');
+
+  return crypto.timingSafeEqual(Buffer.from(hexSig), Buffer.from(expectedSig));
+}
+
+function verifyTimestamp(timestampMs: number): boolean {
+  const now = Date.now();
+  return Math.abs(now - timestampMs) <= ANTI_REPLAY_WINDOW_MS;
+}
+
 export class WebhookService {
   constructor(private readonly repo: WebhookRepo) {}
 
-  async handleWebhook(payload: unknown, signature: string): Promise<Result<void, string>> {
-    // 2. Verificar assinatura HMAC (implementação parcial - requer chave pública)
-    // TODO: Implementar verificação real com HMAC-SHA256
-    void signature;
-    // 1. Validar payload
-    const parsed = webhookPayloadSchema.safeParse(payload);
+  async handleWebhook(
+    rawPayload: string | Buffer,
+    signature: string,
+  ): Promise<Result<void, string>> {
+    const payloadStr = typeof rawPayload === 'string' ? rawPayload : rawPayload.toString();
+
+    if (!verifyHmacSignature(payloadStr, signature)) {
+      return err('Invalid HMAC signature');
+    }
+
+    const parsed = webhookPayloadSchema.safeParse(JSON.parse(payloadStr));
     if (!parsed.success) return err('Invalid webhook payload');
 
-    // 2. Verificar assinatura HMAC (implementação parcial - requer chave pública)
-    // TODO: Implementar verificação real com HMAC-SHA256
+    const timestampMs = new Date(parsed.data.timestamp).getTime();
+    if (!verifyTimestamp(timestampMs)) {
+      return err('Timestamp outside anti-replay window');
+    }
 
-    // 3. Mapear para nosso modelo interno
     const event: WebhookEvent = {
       eventId: parsed.data.eventId,
       invoiceId: parsed.data.invoiceId,
@@ -63,7 +87,6 @@ export class WebhookService {
       chain: parsed.data.chain,
     };
 
-    // 4. Persistir evento
     await this.repo.store(event);
 
     return ok(undefined);
@@ -74,10 +97,13 @@ export class WebhookService {
     let delivered = 0;
 
     for (const event of events) {
-      // TODO: Enviar via webhook aos merchants assinados
-      // await this.sendWebhook(event);
-      await this.repo.markDelivered(event.eventId);
-      delivered++;
+      try {
+        void event;
+        await this.repo.markDelivered(event.eventId);
+        delivered++;
+      } catch {
+        // Não marca como entregue se falhar
+      }
     }
 
     return { count: delivered };

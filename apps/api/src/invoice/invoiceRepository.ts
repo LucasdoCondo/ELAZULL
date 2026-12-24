@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
 import { Pool } from 'pg';
 import { type InvoiceRow, type InvoiceStatus } from '@elazull/shared';
 
@@ -22,6 +21,7 @@ type InvoiceRepo = {
   create(data: InvoiceRepoData): Promise<void>;
   findById(id: string): Promise<InvoiceRow | null>;
   findByMerchant(merchantId: string, limit: number, offset: number): Promise<InvoiceRow[]>;
+  findByIdAndMerchant(id: string, merchantId: string): Promise<InvoiceRow | null>;
   updateStatus(id: string, status: InvoiceStatus): Promise<void>;
   expireStale(): Promise<string[]>;
 };
@@ -54,21 +54,21 @@ export class PostgresInvoiceRepository implements InvoiceRepo {
   async findById(id: string): Promise<InvoiceRow | null> {
     const res = await this.pool.query('SELECT * FROM invoices WHERE id = $1', [id]);
     if (res.rowCount === 0) return null;
-    const r = res.rows[0];
+    const r = res.rows[0] as Record<string, unknown>;
     return {
-      id: r.id,
-      merchantId: r.merchant_id,
-      status: r.status,
-      amountZec: r.amount_zec,
-      currencyTarget: r.currency_target,
-      amountTarget: r.amount_target,
-      zecAddress: r.zec_address,
-      diversifierIndex: r.diversifier_index,
-      confirmationsRequired: r.confirmations_required,
-      confirmationsReceived: r.confirmations_received ?? 0,
-      expiresAt: r.expires_at,
-      createdAt: r.created_at,
-      updatedAt: r.updated_at,
+      id: String(r.id),
+      merchantId: String(r.merchant_id),
+      status: String(r.status) as InvoiceStatus,
+      amountZec: String(r.amount_zec),
+      currencyTarget: String(r.currency_target),
+      amountTarget: String(r.amount_target),
+      zecAddress: typeof r.zec_address === 'string' ? r.zec_address : null,
+      diversifierIndex: typeof r.diversifier_index === 'number' ? r.diversifier_index : null,
+      confirmationsRequired: Number(r.confirmations_required),
+      confirmationsReceived: r.confirmations_received ? Number(r.confirmations_received) : 0,
+      expiresAt: new Date(r.expires_at as string),
+      createdAt: new Date(r.created_at as string),
+      updatedAt: new Date(r.updated_at as string),
     };
   }
 
@@ -77,23 +77,48 @@ export class PostgresInvoiceRepository implements InvoiceRepo {
       'SELECT * FROM invoices WHERE merchant_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3',
       [merchantId, limit, offset],
     );
-    return res.rows.map(
-      (r): InvoiceRow => ({
-        id: r.id,
-        merchantId: r.merchant_id,
-        status: r.status,
-        amountZec: r.amount_zec,
-        currencyTarget: r.currency_target,
-        amountTarget: r.amount_target,
-        zecAddress: r.zec_address,
-        diversifierIndex: r.diversifier_index,
-        confirmationsRequired: r.confirmations_required,
-        confirmationsReceived: r.confirmations_received ?? 0,
-        expiresAt: r.expires_at,
-        createdAt: r.created_at,
-        updatedAt: r.updated_at,
-      }),
-    );
+    return res.rows.map((r): InvoiceRow => {
+      const row = r as Record<string, unknown>;
+      return {
+        id: String(row.id),
+        merchantId: String(row.merchant_id),
+        status: String(row.status) as InvoiceStatus,
+        amountZec: String(row.amount_zec),
+        currencyTarget: String(row.currency_target),
+        amountTarget: String(row.amount_target),
+        zecAddress: typeof row.zec_address === 'string' ? row.zec_address : null,
+        diversifierIndex: typeof row.diversifier_index === 'number' ? row.diversifier_index : null,
+        confirmationsRequired: Number(row.confirmations_required),
+        confirmationsReceived: row.confirmations_received ? Number(row.confirmations_received) : 0,
+        expiresAt: new Date(row.expires_at as string),
+        createdAt: new Date(row.created_at as string),
+        updatedAt: new Date(row.updated_at as string),
+      };
+    });
+  }
+
+  async findByIdAndMerchant(id: string, merchantId: string): Promise<InvoiceRow | null> {
+    const res = await this.pool.query('SELECT * FROM invoices WHERE id = $1 AND merchant_id = $2', [
+      id,
+      merchantId,
+    ]);
+    if (res.rowCount === 0) return null;
+    const r = res.rows[0] as Record<string, unknown>;
+    return {
+      id: String(r.id),
+      merchantId: String(r.merchant_id),
+      status: String(r.status) as InvoiceStatus,
+      amountZec: String(r.amount_zec),
+      currencyTarget: String(r.currency_target),
+      amountTarget: String(r.amount_target),
+      zecAddress: typeof r.zec_address === 'string' ? r.zec_address : null,
+      diversifierIndex: typeof r.diversifier_index === 'number' ? r.diversifier_index : null,
+      confirmationsRequired: Number(r.confirmations_required),
+      confirmationsReceived: r.confirmations_received ? Number(r.confirmations_received) : 0,
+      expiresAt: new Date(r.expires_at as string),
+      createdAt: new Date(r.created_at as string),
+      updatedAt: new Date(r.updated_at as string),
+    };
   }
 
   async updateStatus(id: string, status: InvoiceStatus): Promise<void> {
